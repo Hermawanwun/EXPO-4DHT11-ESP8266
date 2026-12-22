@@ -1,0 +1,5 @@
+{
+  "name": "EXPO-4DHT11-ESP8266",
+  "description": "4-container temperature control simulator, wiring reference, and ESP8266 firmware generator for NodeMCU with 4x DHT11 sensors, 4-channel relay, and 4 exhaust fans.",
+  "requestFramePermissions": []
+}

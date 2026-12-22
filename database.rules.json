@@ -1,0 +1,43 @@
+{
+  "rules": {
+    "expo4dht11": {
+      "containers": {
+        "$containerId": {
+          ".read": true,
+          ".write": true,
+          "temperature": {
+            ".validate": "newData.isNumber() && newData.val() >= -20 && newData.val() <= 100"
+          },
+          "humidity": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+          },
+          "thresholdOn": {
+            ".validate": "newData.isNumber() && newData.val() >= 15 && newData.val() <= 60"
+          },
+          "hysteresis": {
+            ".validate": "newData.isNumber() && newData.val() >= 0.5 && newData.val() <= 10"
+          },
+          "mode": {
+            ".validate": "newData.isString() && (newData.val() == 'auto' || newData.val() == 'manual')"
+          },
+          "fanOn": {
+            ".validate": "newData.isBoolean()"
+          },
+          "updatedAt": {
+            ".validate": "newData.isNumber()"
+          }
+        }
+      },
+      "config": {
+        ".read": true,
+        ".write": true,
+        "relayActiveLow": {
+          ".validate": "newData.isBoolean()"
+        },
+        "updatedAt": {
+          ".validate": "newData.isNumber()"
+        }
+      }
+    }
+  }
+}
