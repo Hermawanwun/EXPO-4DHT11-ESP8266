@@ -13,7 +13,8 @@ interface ContainerCardProps {
   controlsDisabled: boolean;
   onModeChange: (id: number, mode: ControlMode) => void;
   onToggleFan: (id: number) => void;
-  onThresholdChange: (id: number, value: number) => void;
+  onThresholdOnChange: (id: number, value: number) => void;
+  onThresholdOffChange: (id: number, value: number) => void;
 }
 
 function formatElapsed(ms: number): string {
@@ -33,16 +34,19 @@ export function ContainerCard({
   controlsDisabled,
   onModeChange,
   onToggleFan,
-  onThresholdChange,
+  onThresholdOnChange,
+  onThresholdOffChange,
 }: ContainerCardProps) {
   const hasReading = state.temperature !== null || state.humidity !== null;
   const elapsedMs = state.lastSeenAt !== null ? nowMs - state.lastSeenAt : null;
-  const isOnline = state.lastSeenAt !== null && elapsedMs !== null && elapsedMs <= OFFLINE_TIMEOUT_MS;
-  const isOffline = state.lastSeenAt !== null && elapsedMs !== null && elapsedMs > OFFLINE_TIMEOUT_MS;
+  const isOnline =
+    state.lastSeenAt !== null && elapsedMs !== null && elapsedMs <= OFFLINE_TIMEOUT_MS;
+  const isOffline =
+    state.lastSeenAt !== null && elapsedMs !== null && elapsedMs > OFFLINE_TIMEOUT_MS;
 
   const isOverThreshold =
     state.temperature !== null && state.temperature >= state.thresholdOn;
-  const thresholdOff = state.thresholdOn - state.hysteresis;
+  const diff = Number((state.thresholdOn - state.thresholdOff).toFixed(1));
 
   const statusText = isOffline
     ? 'Offline'
@@ -77,7 +81,8 @@ export function ContainerCard({
             <h3 className="text-base font-semibold text-slate-900">{config.name}</h3>
           </div>
           <p className="mt-0.5 text-xs text-slate-500">
-            {config.sensorName} ({config.sensorPinLabel}) · Relay IN{config.relayChannel} ({config.relayPinLabel})
+            {config.sensorName} ({config.sensorPinLabel}) · Relay IN{config.relayChannel} (
+            {config.relayPinLabel})
           </p>
         </div>
 
@@ -175,26 +180,55 @@ export function ContainerCard({
         </div>
       </div>
 
-      <div className="mt-4">
-        <div className="flex items-center justify-between text-xs">
-          <label htmlFor={`threshold-${config.id}`} className="text-slate-600">
-            Batas suhu kipas
-          </label>
-          <span className="font-mono tabular-nums text-slate-800">
-            ON ≥ {state.thresholdOn.toFixed(1)}°C · OFF ≤ {thresholdOff.toFixed(1)}°C
-          </span>
+      {/* Dual sliders: independent ON & OFF temperature setpoints */}
+      <div className="mt-4 space-y-3 border-t border-slate-100 pt-4">
+        <div>
+          <div className="flex items-center justify-between text-xs">
+            <label htmlFor={`threshold-on-${config.id}`} className="font-medium text-slate-700">
+              Suhu kipas ON
+            </label>
+            <span className="font-mono tabular-nums text-blue-700">
+              ≥ {state.thresholdOn.toFixed(1)}°C
+            </span>
+          </div>
+          <input
+            id={`threshold-on-${config.id}`}
+            type="range"
+            min={18.5}
+            max={45}
+            step={0.5}
+            disabled={controlsDisabled}
+            value={state.thresholdOn}
+            onChange={(e) => onThresholdOnChange(config.id, parseFloat(e.target.value))}
+            className="mt-1.5 h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-slate-200 accent-blue-600 disabled:cursor-not-allowed disabled:opacity-50"
+          />
         </div>
-        <input
-          id={`threshold-${config.id}`}
-          type="range"
-          min={22}
-          max={42}
-          step={0.5}
-          disabled={controlsDisabled}
-          value={state.thresholdOn}
-          onChange={(e) => onThresholdChange(config.id, parseFloat(e.target.value))}
-          className="mt-2 h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-slate-200 accent-blue-600 disabled:cursor-not-allowed disabled:opacity-50"
-        />
+
+        <div>
+          <div className="flex items-center justify-between text-xs">
+            <label htmlFor={`threshold-off-${config.id}`} className="font-medium text-slate-700">
+              Suhu kipas OFF
+            </label>
+            <span className="font-mono tabular-nums text-slate-700">
+              ≤ {state.thresholdOff.toFixed(1)}°C
+            </span>
+          </div>
+          <input
+            id={`threshold-off-${config.id}`}
+            type="range"
+            min={18}
+            max={44.5}
+            step={0.5}
+            disabled={controlsDisabled}
+            value={state.thresholdOff}
+            onChange={(e) => onThresholdOffChange(config.id, parseFloat(e.target.value))}
+            className="mt-1.5 h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-slate-200 accent-slate-600 disabled:cursor-not-allowed disabled:opacity-50"
+          />
+        </div>
+
+        <p className="font-mono text-[11px] tabular-nums text-slate-400">
+          Selisih (histeresis): {diff.toFixed(1)}°C
+        </p>
       </div>
 
       <div className="mt-4 flex items-center gap-2 pt-1">
@@ -213,7 +247,7 @@ export function ContainerCard({
           </button>
         ) : (
           <div className="w-full py-1 text-xs text-slate-400">
-            Relay dikendalikan otomatis oleh ESP8266 sesuai batas suhu
+            Relay dikendalikan otomatis oleh ESP8266 sesuai batas ON/OFF
           </div>
         )}
       </div>

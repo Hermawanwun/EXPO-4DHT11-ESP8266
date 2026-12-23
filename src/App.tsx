@@ -187,14 +187,24 @@ export default function App() {
               prevUpdatedAtRef.current[c.id] = recUpdatedAt;
             }
 
+            const nextThresholdOn =
+              typeof rec.thresholdOn === 'number' ? rec.thresholdOn : c.thresholdOn;
+            const nextHysteresis =
+              typeof rec.hysteresis === 'number' && rec.hysteresis >= 0.5
+                ? rec.hysteresis
+                : c.hysteresis;
+            const nextThresholdOff =
+              typeof rec.thresholdOff === 'number'
+                ? Math.min(nextThresholdOn - 0.5, rec.thresholdOff)
+                : Number(Math.max(18, nextThresholdOn - nextHysteresis).toFixed(1));
+
             return {
               ...c,
               temperature: temp,
               humidity: hum,
-              thresholdOn:
-                typeof rec.thresholdOn === 'number' ? rec.thresholdOn : c.thresholdOn,
-              hysteresis:
-                typeof rec.hysteresis === 'number' ? rec.hysteresis : c.hysteresis,
+              thresholdOn: nextThresholdOn,
+              thresholdOff: Number(nextThresholdOff.toFixed(1)),
+              hysteresis: Number((nextThresholdOn - nextThresholdOff).toFixed(1)),
               mode: rec.mode === 'manual' || rec.mode === 'auto' ? rec.mode : c.mode,
               fanOn: typeof rec.fanOn === 'boolean' ? rec.fanOn : c.fanOn,
               updatedAt: recUpdatedAt,
@@ -220,7 +230,7 @@ export default function App() {
               ) {
                 newLogs.push({
                   kind: 'alert',
-                  message: `${label} mencapai ${b.temperature.toFixed(1)}°C (melebihi batas ${b.thresholdOn.toFixed(1)}°C).`,
+                  message: `${label} mencapai ${b.temperature.toFixed(1)}°C (melebihi batas ON ${b.thresholdOn.toFixed(1)}°C).`,
                 });
               }
 
@@ -238,10 +248,10 @@ export default function App() {
                 });
               }
 
-              if (a.thresholdOn !== b.thresholdOn) {
+              if (a.thresholdOn !== b.thresholdOn || a.thresholdOff !== b.thresholdOff) {
                 newLogs.push({
                   kind: 'threshold',
-                  message: `Batas suhu ${label} diubah ke ${b.thresholdOn.toFixed(1)}°C.`,
+                  message: `Batas suhu ${label} diubah: ON ≥ ${b.thresholdOn.toFixed(1)}°C, OFF ≤ ${b.thresholdOff.toFixed(1)}°C.`,
                 });
               }
             }
@@ -375,13 +385,78 @@ export default function App() {
     }
   };
 
-  const handleThresholdChange = (id: number, value: number) => {
-    setContainers((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, thresholdOn: value } : c)),
-    );
-    if (rtdbReady) {
-      void updateRtdbContainer(RTDB_URL, id, { thresholdOn: value }).catch(() => {});
+  const thresholdTimersRef = useRef<Record<number, number>>({});
+
+  useEffect(() => {
+    const timers = thresholdTimersRef.current;
+    return () => {
+      Object.values(timers).forEach((timerId) => window.clearTimeout(timerId));
+    };
+  }, []);
+
+  const persistThresholds = (id: number, onVal: number, offVal: number) => {
+    if (!rtdbReady) return;
+    const prevTimer = thresholdTimersRef.current[id];
+    if (prevTimer) {
+      window.clearTimeout(prevTimer);
     }
+    thresholdTimersRef.current[id] = window.setTimeout(() => {
+      void updateRtdbContainer(RTDB_URL, id, {
+        thresholdOn: onVal,
+        thresholdOff: offVal,
+        hysteresis: Number((onVal - offVal).toFixed(1)),
+      }).catch(() => {});
+    }, 300);
+  };
+
+  const handleThresholdOnChange = (id: number, rawValue: number) => {
+    const clampedOn = Math.max(18.5, Math.min(45, Number(rawValue.toFixed(1))));
+    const current = containersRef.current.find((c) => c.id === id);
+    if (!current) return;
+    const nextOff =
+      current.thresholdOff >= clampedOn
+        ? Math.max(18, Number((clampedOn - 0.5).toFixed(1)))
+        : current.thresholdOff;
+    const nextHysteresis = Number((clampedOn - nextOff).toFixed(1));
+
+    setContainers((prev) =>
+      prev.map((c) =>
+        c.id === id
+          ? {
+              ...c,
+              thresholdOn: clampedOn,
+              thresholdOff: nextOff,
+              hysteresis: nextHysteresis,
+            }
+          : c,
+      ),
+    );
+    persistThresholds(id, clampedOn, nextOff);
+  };
+
+  const handleThresholdOffChange = (id: number, rawValue: number) => {
+    const clampedOff = Math.max(18, Math.min(44.5, Number(rawValue.toFixed(1))));
+    const current = containersRef.current.find((c) => c.id === id);
+    if (!current) return;
+    const nextOn =
+      clampedOff >= current.thresholdOn
+        ? Math.min(45, Number((clampedOff + 0.5).toFixed(1)))
+        : current.thresholdOn;
+    const nextHysteresis = Number((nextOn - clampedOff).toFixed(1));
+
+    setContainers((prev) =>
+      prev.map((c) =>
+        c.id === id
+          ? {
+              ...c,
+              thresholdOn: nextOn,
+              thresholdOff: clampedOff,
+              hysteresis: nextHysteresis,
+            }
+          : c,
+      ),
+    );
+    persistThresholds(id, nextOn, clampedOff);
   };
 
   const tempReadings = containers
@@ -400,11 +475,17 @@ export default function App() {
     : null;
   const activeFansCount = containers.filter((c) => c.fanOn).length;
 
-  const thresholdsTuple: [number, number, number, number] = [
+  const thresholdsOnTuple: [number, number, number, number] = [
     containers[0].thresholdOn,
     containers[1].thresholdOn,
     containers[2].thresholdOn,
     containers[3].thresholdOn,
+  ];
+  const thresholdsOffTuple: [number, number, number, number] = [
+    containers[0].thresholdOff,
+    containers[1].thresholdOff,
+    containers[2].thresholdOff,
+    containers[3].thresholdOff,
   ];
 
   return (
@@ -515,12 +596,17 @@ export default function App() {
                 controlsDisabled={controlsDisabled}
                 onModeChange={handleModeChange}
                 onToggleFan={handleToggleFan}
-                onThresholdChange={handleThresholdChange}
+                onThresholdOnChange={handleThresholdOnChange}
+                onThresholdOffChange={handleThresholdOffChange}
               />
             ))}
           </section>
 
-          <TemperatureChart history={history} thresholds={thresholdsTuple} />
+          <TemperatureChart
+            history={history}
+            thresholdsOn={thresholdsOnTuple}
+            thresholdsOff={thresholdsOffTuple}
+          />
 
           <EventLogPanel events={events} onClear={() => setEvents([])} />
         </div>

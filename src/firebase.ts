@@ -15,6 +15,7 @@ export interface RtdbContainerRecord {
   temperature?: number | null;
   humidity?: number | null;
   thresholdOn?: number;
+  thresholdOff?: number;
   hysteresis?: number;
   mode?: ControlMode;
   fanOn?: boolean;
@@ -169,11 +170,7 @@ export async function updateRtdbContainer(
   patch: Partial<RtdbContainerRecord>,
 ): Promise<void> {
   const db = getRtdbInstance(databaseURL);
-  const sanitized: Partial<RtdbContainerRecord> = {
-    ...patch,
-    updatedAt: Date.now(),
-  };
-  await update(ref(db, `${RTDB_ROOT_PATH}/containers/c${id}`), sanitized);
+  await update(ref(db, `${RTDB_ROOT_PATH}/containers/c${id}`), patch);
 }
 
 export async function updateRtdbConfig(

@@ -5,14 +5,19 @@ type MetricMode = 'temp' | 'humidity';
 
 interface TemperatureChartProps {
   history: TelemetryPoint[];
-  thresholds: [number, number, number, number];
+  thresholdsOn: [number, number, number, number];
+  thresholdsOff: [number, number, number, number];
 }
 
 const WIDTH = 920;
 const HEIGHT = 270;
 const PAD = { top: 20, right: 20, bottom: 32, left: 48 };
 
-export function TemperatureChart({ history, thresholds }: TemperatureChartProps) {
+export function TemperatureChart({
+  history,
+  thresholdsOn,
+  thresholdsOff,
+}: TemperatureChartProps) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [metric, setMetric] = useState<MetricMode>('temp');
 
@@ -29,14 +34,14 @@ export function TemperatureChart({ history, thresholds }: TemperatureChartProps)
 
   const rawMin = allValues.length
     ? isTemp
-      ? Math.min(...allValues, ...thresholds)
+      ? Math.min(...allValues, ...thresholdsOff)
       : Math.min(...allValues)
     : isTemp
       ? 20
       : 40;
   const rawMax = allValues.length
     ? isTemp
-      ? Math.max(...allValues, ...thresholds)
+      ? Math.max(...allValues, ...thresholdsOn)
       : Math.max(...allValues)
     : isTemp
       ? 40
@@ -59,8 +64,10 @@ export function TemperatureChart({ history, thresholds }: TemperatureChartProps)
   const yTicks = 5;
   const tickValues = Array.from({ length: yTicks }, (_, i) => yMin + (ySpan / (yTicks - 1)) * i);
 
-  const uniqueThresholds = Array.from(new Set(thresholds));
-  const sharedThreshold = isTemp && uniqueThresholds.length === 1 ? uniqueThresholds[0] : null;
+  const uniqueOn = Array.from(new Set(thresholdsOn));
+  const sharedThresholdOn = isTemp && uniqueOn.length === 1 ? uniqueOn[0] : null;
+  const uniqueOff = Array.from(new Set(thresholdsOff));
+  const sharedThresholdOff = isTemp && uniqueOff.length === 1 ? uniqueOff[0] : null;
   const hoveredPoint = hoverIdx !== null && history[hoverIdx] ? history[hoverIdx] : null;
 
   return (
@@ -164,24 +171,48 @@ export function TemperatureChart({ history, thresholds }: TemperatureChartProps)
               );
             })}
 
-            {sharedThreshold !== null && (
+            {sharedThresholdOn !== null && (
               <g>
                 <line
                   x1={PAD.left}
-                  y1={yFor(sharedThreshold)}
+                  y1={yFor(sharedThresholdOn)}
                   x2={PAD.left + plotW}
-                  y2={yFor(sharedThreshold)}
-                  stroke="#94A3B8"
+                  y2={yFor(sharedThresholdOn)}
+                  stroke="#2563EB"
+                  strokeOpacity={0.55}
                   strokeWidth={1}
                   strokeDasharray="4 4"
                 />
                 <text
                   x={PAD.left + plotW - 4}
-                  y={yFor(sharedThreshold) - 5}
+                  y={yFor(sharedThresholdOn) - 5}
+                  textAnchor="end"
+                  className="fill-blue-600 font-mono text-[10px]"
+                >
+                  ON ≥ {sharedThresholdOn.toFixed(1)}°C
+                </text>
+              </g>
+            )}
+
+            {sharedThresholdOff !== null && (
+              <g>
+                <line
+                  x1={PAD.left}
+                  y1={yFor(sharedThresholdOff)}
+                  x2={PAD.left + plotW}
+                  y2={yFor(sharedThresholdOff)}
+                  stroke="#64748B"
+                  strokeOpacity={0.55}
+                  strokeWidth={1}
+                  strokeDasharray="2 4"
+                />
+                <text
+                  x={PAD.left + plotW - 4}
+                  y={yFor(sharedThresholdOff) + 12}
                   textAnchor="end"
                   className="fill-slate-500 font-mono text-[10px]"
                 >
-                  Batas Kipas {sharedThreshold.toFixed(1)}°C
+                  OFF ≤ {sharedThresholdOff.toFixed(1)}°C
                 </text>
               </g>
             )}

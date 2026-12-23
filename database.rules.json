@@ -14,8 +14,11 @@
           "thresholdOn": {
             ".validate": "newData.isNumber() && newData.val() >= 15 && newData.val() <= 60"
           },
+          "thresholdOff": {
+            ".validate": "newData.isNumber() && newData.val() >= 15 && newData.val() <= 60"
+          },
           "hysteresis": {
-            ".validate": "newData.isNumber() && newData.val() >= 0.5 && newData.val() <= 10"
+            ".validate": "newData.isNumber() && newData.val() >= 0.5 && newData.val() <= 45"
           },
           "mode": {
             ".validate": "newData.isString() && (newData.val() == 'auto' || newData.val() == 'manual')"

@@ -28,6 +28,7 @@ export interface ContainerState {
   temperature: number | null;
   humidity: number | null;
   thresholdOn: number;
+  thresholdOff: number;
   hysteresis: number;
   mode: ControlMode;
   fanOn: boolean;
@@ -104,6 +105,7 @@ export const EMPTY_CONTAINERS: ContainerState[] = CONTAINER_CONFIGS.map((cfg) =>
   temperature: null,
   humidity: null,
   thresholdOn: 30,
+  thresholdOff: 28.5,
   hysteresis: 1.5,
   mode: 'auto',
   fanOn: false,
